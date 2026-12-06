@@ -50,7 +50,7 @@ class MultipressController(val substitutions: Array<HashMap<Int, Array<Char>>>) 
 	/**
 	 * The maximum time for a subsequent press to be interpreted as a multipress, in milliseconds.
 	 */
-	var multipressThreshold = 750
+	var multipressThreshold = 300
 	/**
 	 * Whether to ignore the first level of multipresses.
 	 */
@@ -88,7 +88,9 @@ class MultipressController(val substitutions: Array<HashMap<Int, Array<Char>>>) 
 	fun process(e: KeyEvent, metaState: Int): Char {
 		val keyCode = e.keyCode
 		val t = System.currentTimeMillis()
-		if(last == keyCode && t - lastTime < multipressThreshold) {
+		// MP01: a repeat of the held key (long press, about 500 ms) always continues the sequence, even when it
+		// arrives after the (short) multipress window; otherwise long-press variants never trigger.
+		if(last == keyCode && (e.repeatCount > 0 || t - lastTime < multipressThreshold)) {
 			lastTime = t
 
 			if(e.repeatCount == 1) {
@@ -119,7 +121,7 @@ class MultipressController(val substitutions: Array<HashMap<Int, Array<Char>>>) 
 					MPSUBST_BYPASS -> e.getUnicodeChar(metaState).toChar()
 					MPSUBST_NOMETA -> e.getUnicodeChar(0).toChar()
 					MPSUBST_SHIFT -> e.getUnicodeChar(KeyEvent.META_SHIFT_ON).toChar()
-					MPSUBST_ALT -> e.getUnicodeChar(KeyEvent.META_ALT_ON).toChar()
+					MPSUBST_ALT -> mp01AltChar(e)
 					MPSUBST_TOGGLE_SHIFT -> {
 						val mstate = if((metaState and KeyEvent.META_SHIFT_MASK) != 0) {
 							0
@@ -129,12 +131,11 @@ class MultipressController(val substitutions: Array<HashMap<Int, Array<Char>>>) 
 						e.getUnicodeChar(mstate).toChar()
 					}
 					MPSUBST_TOGGLE_ALT -> {
-						val mstate = if((metaState and KeyEvent.META_ALT_MASK) != 0) {
-							0
+						if((metaState and KeyEvent.META_ALT_MASK) != 0) {
+							e.getUnicodeChar(0).toChar()
 						} else {
-							KeyEvent.META_ALT_ON
+							mp01AltChar(e)
 						}
-						e.getUnicodeChar(mstate).toChar()
 					}
 					MPSUBST_BACKTICK -> '`'
 					MPSUBST_CIRCUMFLEX -> '^'
@@ -172,3 +173,8 @@ class MultipressController(val substitutions: Array<HashMap<Int, Array<Char>>>) 
 		return MPSUBST_BYPASS
 	}
 }
+
+/** MP01: the symbol printed on the key (Alt layer), falling back to the system key map.
+ * (A missing character is 0 = MPSUBST_BYPASS, which falls back to normal handling.) */
+fun mp01AltChar(e: KeyEvent): Char =
+	MP01_ALT_SYMBOLS[e.keyCode]?.firstOrNull() ?: e.getUnicodeChar(KeyEvent.META_ALT_ON).toChar()

@@ -23,7 +23,7 @@
 			/>
 		<ListPreference
 			android:key="FirstLevelTemplate"
-			android:defaultValue="fr-ext"
+			android:defaultValue="da"
 			android:title="Template"
 			android:summary="%s"
 			android:entries="@array/first_level_template"
@@ -40,8 +40,8 @@
 		<SeekBarPreference
 			android:key="MultipressThreshold"
 			android:title="Multipress threshold (ms)"
-			android:summary="The time after which the next press is considered separate (default: 750)"
-			android:defaultValue="750"
+			android:summary="Max time between two presses of the same key (default: 300)"
+			android:defaultValue="300"
 			android:min="5"
 			android:max="3000"
 			app:showSeekBarValue="true"

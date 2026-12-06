@@ -9,6 +9,7 @@ import android.util.Log
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.preference.PreferenceManager
 import java.util.Locale
@@ -41,6 +42,13 @@ fun makeKeyEvent(original: KeyEvent, code: Int, metaState: Int, action: Int, sou
 }
 
 val templates = hashMapOf(
+	// MP01 / Danish (most frequent first: å 1.19 %, ø 0.94 %, æ 0.87 % of letters; Wikipedia "Letter frequency"):
+	// a, aa = å, aaa = æ, aaaa = a · o, oo = ø, ooo = o
+	"da" to hashMapOf(
+		KeyEvent.KEYCODE_A to arrayOf('å', 'æ', MPSUBST_BYPASS),
+		KeyEvent.KEYCODE_O to arrayOf('ø', MPSUBST_BYPASS),
+		KeyEvent.KEYCODE_SPACE to arrayOf(MPSUBST_STR_DOTSPACE)
+	),
 	"fr" to hashMapOf(
 		KeyEvent.KEYCODE_A to arrayOf('`', '^', 'æ', MPSUBST_BYPASS),
 		KeyEvent.KEYCODE_E to arrayOf('´', '`', '^', '¨', MPSUBST_BYPASS),
@@ -103,6 +111,31 @@ val templates = hashMapOf(
 	)
 )
 
+/**
+ * Minimal Phone MP01: symbols printed on the keys (reached with Alt).
+ * Taken from a physical key-by-key scan of the MP01 keyboard (row by row, left to right).
+ */
+/** Minimal-only keycodes on stock firmware (framework-patched Generic.kl): Emoji = EM, Mic = MIC. */
+const val MP01_KEYCODE_EM = 666
+const val MP01_KEYCODE_MIC = 667
+
+val MP01_ALT_SYMBOLS: Map<Int, String> = mapOf(
+	// Row 1
+	KeyEvent.KEYCODE_Q to "&", KeyEvent.KEYCODE_W to "1", KeyEvent.KEYCODE_E to "2", KeyEvent.KEYCODE_R to "3",
+	KeyEvent.KEYCODE_T to "_", KeyEvent.KEYCODE_Y to "-", KeyEvent.KEYCODE_U to "+", KeyEvent.KEYCODE_I to "!",
+	KeyEvent.KEYCODE_O to "#", KeyEvent.KEYCODE_P to "$",
+	// Row 2
+	KeyEvent.KEYCODE_A to "@", KeyEvent.KEYCODE_S to "4", KeyEvent.KEYCODE_D to "5", KeyEvent.KEYCODE_F to "6",
+	KeyEvent.KEYCODE_G to "=", KeyEvent.KEYCODE_H to ":", KeyEvent.KEYCODE_J to ";", KeyEvent.KEYCODE_K to "'",
+	KeyEvent.KEYCODE_L to "\"",
+	// Row 3
+	KeyEvent.KEYCODE_Z to "7", KeyEvent.KEYCODE_X to "8", KeyEvent.KEYCODE_C to "9", KeyEvent.KEYCODE_V to "*",
+	KeyEvent.KEYCODE_B to "%", KeyEvent.KEYCODE_N to "?", KeyEvent.KEYCODE_M to ",",
+	// Special keys: stock Minimal keycodes (EM = 666, MIC = 667) and the rebuilt standard ones
+	MP01_KEYCODE_MIC to ".", KeyEvent.KEYCODE_PERIOD to ".",
+	MP01_KEYCODE_EM to "0", KeyEvent.KEYCODE_PICTSYMBOLS to "0",
+)
+
 class InputMethodService : AndroidInputMethodService() {
 	private lateinit var vibrator: Vibrator
 	private val shift = Modifier()
@@ -115,7 +148,7 @@ class InputMethodService : AndroidInputMethodService() {
 	private var autoCapitalize = false
 
 	private val multipress = MultipressController(arrayOf(
-		templates["fr-ext"]!!,
+		templates["da"]!!,
 		hashMapOf(
 			KeyEvent.KEYCODE_Q to arrayOf(MPSUBST_TOGGLE_ALT, '°', MPSUBST_TOGGLE_SHIFT, MPSUBST_BYPASS),
 			KeyEvent.KEYCODE_W to arrayOf(MPSUBST_TOGGLE_ALT, '&', '↑', MPSUBST_TOGGLE_SHIFT, MPSUBST_BYPASS),
@@ -125,9 +158,9 @@ class InputMethodService : AndroidInputMethodService() {
 			KeyEvent.KEYCODE_Y to arrayOf(MPSUBST_TOGGLE_ALT, ']', '}', '>', '≥', MPSUBST_TOGGLE_SHIFT, MPSUBST_BYPASS),
 			KeyEvent.KEYCODE_U to arrayOf(MPSUBST_TOGGLE_ALT, '—', '–', '∪', MPSUBST_TOGGLE_SHIFT, MPSUBST_BYPASS),
 			KeyEvent.KEYCODE_I to arrayOf(MPSUBST_TOGGLE_ALT, '|', MPSUBST_TOGGLE_SHIFT, MPSUBST_BYPASS),
-			KeyEvent.KEYCODE_O to arrayOf(MPSUBST_TOGGLE_ALT, '\\', 'œ', 'º', '÷', MPSUBST_TOGGLE_SHIFT, MPSUBST_BYPASS),
+			KeyEvent.KEYCODE_O to arrayOf('ø', MPSUBST_BYPASS), // MP01: long-press O = ø
 			KeyEvent.KEYCODE_P to arrayOf(MPSUBST_TOGGLE_ALT, ';', '¶', MPSUBST_TOGGLE_SHIFT, MPSUBST_BYPASS),
-			KeyEvent.KEYCODE_A to arrayOf(MPSUBST_TOGGLE_ALT, 'æ', 'ª', '←', MPSUBST_TOGGLE_SHIFT, MPSUBST_BYPASS),
+			KeyEvent.KEYCODE_A to arrayOf('å', 'æ', MPSUBST_BYPASS), // MP01: long-press A = å, then æ (like the Minimal keyboard)
 			KeyEvent.KEYCODE_S to arrayOf(MPSUBST_TOGGLE_ALT, 'ß', '§', '↓', MPSUBST_TOGGLE_SHIFT, MPSUBST_BYPASS),
 			KeyEvent.KEYCODE_D to arrayOf(MPSUBST_TOGGLE_ALT, '∂', '→', '⇒', MPSUBST_TOGGLE_SHIFT, MPSUBST_BYPASS),
 			KeyEvent.KEYCODE_F to arrayOf(MPSUBST_TOGGLE_ALT, MPSUBST_CIRCUMFLEX, MPSUBST_TOGGLE_SHIFT, MPSUBST_BYPASS),
@@ -168,6 +201,37 @@ class InputMethodService : AndroidInputMethodService() {
 		}
 	}
 
+	// MP01: emoji picker, shown as the input view only while requested (otherwise no on-screen UI)
+	private var emojiPickerVisible = false
+
+	override fun onCreateInputView(): View = EmojiPicker.create(this) { emoji ->
+		currentInputConnection?.commitText(emoji, 1)
+		setEmojiPickerVisible(false)
+	}
+
+	override fun onEvaluateInputViewShown(): Boolean = emojiPickerVisible
+
+	override fun onEvaluateFullscreenMode(): Boolean = false
+
+	override fun onFinishInputView(finishingInput: Boolean) {
+		emojiPickerVisible = false
+		super.onFinishInputView(finishingInput)
+	}
+
+	private fun setEmojiPickerVisible(visible: Boolean) {
+		emojiPickerVisible = visible
+		if(visible) {
+			requestShowSelf(0)
+		} else {
+			requestHideSelf(0)
+		}
+		updateInputViewShown()
+	}
+
+	/** MP01 special keys (Emoji, Mic) are fully consumed here, so the system never sees them. */
+	private fun isMp01SpecialKey(keyCode: Int) =
+		keyCode == MP01_KEYCODE_EM || keyCode == KeyEvent.KEYCODE_PICTSYMBOLS || keyCode == MP01_KEYCODE_MIC
+
 	override fun onUpdateSelection(
 		oldSelStart: Int,
 		oldSelEnd: Int,
@@ -194,11 +258,11 @@ class InputMethodService : AndroidInputMethodService() {
 		// Update modifier states
 		if(!event.isLongPress && event.repeatCount == 0) {
 			when(event.keyCode) {
-				KeyEvent.KEYCODE_ALT_RIGHT -> {
+				KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT -> {
 					alt.onKeyDown()
 					updateStatusIconIfNeeded(true)
 				}
-				KeyEvent.KEYCODE_SHIFT_LEFT -> {
+				KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> {
 					shift.onKeyDown()
 					updateStatusIconIfNeeded(true)
 				}
@@ -214,9 +278,44 @@ class InputMethodService : AndroidInputMethodService() {
 			return super.onKeyDown(keyCode, event)
 		}
 
+		// MP01: Back closes the emoji picker; any other key closes it and is handled normally
+		if(emojiPickerVisible && event.keyCode != MP01_KEYCODE_EM && event.keyCode != KeyEvent.KEYCODE_PICTSYMBOLS) {
+			setEmojiPickerVisible(false)
+			if(event.keyCode == KeyEvent.KEYCODE_BACK) {
+				return true
+			}
+		}
+
+		// MP01: Emoji key toggles the picker; Mic key types a period (owner's choice).
+		// With Alt active they fall through to the printed-symbol table below (Alt+Emoji = 0, Alt+Mic = .).
+		if(isMp01SpecialKey(event.keyCode) && !alt.get()) {
+			if(event.repeatCount == 0 && !event.isLongPress) {
+				if(event.keyCode == MP01_KEYCODE_MIC) {
+					multipress.reset()
+					sendCharacter(".", strict = true)
+					consumeModifierNext()
+				} else {
+					setEmojiPickerVisible(!emojiPickerVisible)
+				}
+			}
+			return true
+		}
+
 		// Use special behavior when the SYM modifier is enabled
 		if(sym.get()) {
 			return onSymKey(event, true)
+		}
+
+		// MP01: Alt + key = the symbol printed on the key. Own table, so it works whatever
+		// keyboard layout Android has selected (the system key map has no Alt symbols for left Alt).
+		if(alt.get() && !event.isLongPress && event.repeatCount == 0) {
+			val printed = MP01_ALT_SYMBOLS[event.keyCode]
+			if(printed != null) {
+				multipress.reset()
+				sendCharacter(printed, strict = true)
+				consumeModifierNext()
+				return true
+			}
 		}
 
 		// Apply multipress substitution
@@ -254,8 +353,10 @@ class InputMethodService : AndroidInputMethodService() {
 
 		// Print something if it is a simple printing key press
 		if((event.isPrintingKey || event.keyCode == KeyEvent.KEYCODE_SPACE || (event.keyCode == KeyEvent.KEYCODE_ENTER && shift.get()))) {
-			val str = event.getUnicodeChar(enhancedMetaState(event)).toChar().toString()
-			currentInputConnection?.commitText(str, 1)
+			val code = event.getUnicodeChar(enhancedMetaState(event))
+			if(code != 0) { // 0 = no character for this key/modifier combination: don't send a NUL character
+				currentInputConnection?.commitText(code.toChar().toString(), 1)
+			}
 
 			consumeModifierNext()
 			return true
@@ -269,13 +370,16 @@ class InputMethodService : AndroidInputMethodService() {
 	}
 
 	override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+		if(isMp01SpecialKey(event.keyCode)) {
+			return true
+		}
 		// Update modifier states
 		when(event.keyCode) {
-			KeyEvent.KEYCODE_ALT_RIGHT -> {
+			KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT -> {
 				alt.onKeyUp()
 				updateStatusIconIfNeeded(true)
 			}
-			KeyEvent.KEYCODE_SHIFT_LEFT -> {
+			KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> {
 				shift.onKeyUp()
 				updateStatusIconIfNeeded(true)
 			}
@@ -510,12 +614,12 @@ class InputMethodService : AndroidInputMethodService() {
 		shift.nextThreshold = nextThreshold
 		alt.nextThreshold = nextThreshold
 
-		multipress.multipressThreshold = preferences.getInt("MultipressThreshold", 750)
+		multipress.multipressThreshold = preferences.getInt("MultipressThreshold", 300)
 		multipress.ignoreFirstLevel = !preferences.getBoolean("UseFirstLevel", true)
 		multipress.ignoreDotSpace = !preferences.getBoolean("DotSpace", true)
 		multipress.ignoreConsonantsOnFirstLevel = preferences.getBoolean("FirstLevelOnlyVowels", false)
 
-		val templateId = preferences.getString("FirstLevelTemplate", "fr")
+		val templateId = preferences.getString("FirstLevelTemplate", "da")
 		if(templates.containsKey(templateId)) {
 			multipress.substitutions[0] = templates[templateId]!!
 		}
