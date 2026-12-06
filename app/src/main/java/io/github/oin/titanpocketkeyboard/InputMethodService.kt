@@ -201,12 +201,21 @@ class InputMethodService : AndroidInputMethodService() {
 		}
 	}
 
-	// MP01: emoji picker, shown as the input view only while requested (otherwise no on-screen UI)
+	// MP01: emoji/symbol picker, shown as the input view only while requested (otherwise no on-screen UI)
 	private var emojiPickerVisible = false
+	private var picker: EmojiPicker? = null
+	private var pickerPage = EmojiPicker.Page.EMOJI
+	/** Keys whose down event the picker consumed: their up event is consumed too, even if the picker has closed. */
+	private val pickerConsumedKeys = HashSet<Int>()
 
-	override fun onCreateInputView(): View = EmojiPicker.create(this) { emoji ->
-		currentInputConnection?.commitText(emoji, 1)
-		setEmojiPickerVisible(false)
+	override fun onCreateInputView(): View {
+		val newPicker = EmojiPicker(this) { text ->
+			currentInputConnection?.commitText(text, 1)
+			setEmojiPickerVisible(false)
+		}
+		newPicker.open(pickerPage)
+		picker = newPicker
+		return newPicker.view
 	}
 
 	override fun onEvaluateInputViewShown(): Boolean = emojiPickerVisible
@@ -218,9 +227,12 @@ class InputMethodService : AndroidInputMethodService() {
 		super.onFinishInputView(finishingInput)
 	}
 
-	private fun setEmojiPickerVisible(visible: Boolean) {
+	private fun setEmojiPickerVisible(visible: Boolean, page: EmojiPicker.Page = EmojiPicker.Page.EMOJI) {
 		emojiPickerVisible = visible
+		multipress.reset()
 		if(visible) {
+			pickerPage = page
+			picker?.open(page)
 			requestShowSelf(0)
 		} else {
 			requestHideSelf(0)
@@ -254,7 +266,59 @@ class InputMethodService : AndroidInputMethodService() {
 		)
 	}
 
+	/**
+	 * MP01: keys while the picker is open. Letters, digits (Alt + key) and Space type into the search query,
+	 * Backspace deletes from it, Enter picks the framed (first) match, Sym switches between Emoji and Symbols,
+	 * Emoji or Back closes. Alt and Shift keep their normal modifier handling.
+	 * @return true if the key was consumed.
+	 */
+	private fun onPickerKeyDown(event: KeyEvent): Boolean {
+		val picker = picker ?: return false
+		val first = event.repeatCount == 0 && !event.isLongPress
+		when(event.keyCode) {
+			KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT,
+			KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> return false
+			KeyEvent.KEYCODE_BACK -> if(first) setEmojiPickerVisible(false)
+			MP01_KEYCODE_EM, KeyEvent.KEYCODE_PICTSYMBOLS -> if(first) {
+				if(alt.get()) {
+					picker.type("0") // printed on the key
+					consumeModifierNext()
+				} else {
+					setEmojiPickerVisible(false)
+				}
+			}
+			MP01_KEYCODE_MIC -> {} // ignored: a period is no use in a search
+			KeyEvent.KEYCODE_SYM -> if(first) picker.switchPage()
+			KeyEvent.KEYCODE_ENTER -> if(first) picker.pickFirst()
+			KeyEvent.KEYCODE_DEL -> picker.backspace() // repeats while held
+			else -> {
+				if(event.isCtrlPressed || !(event.isPrintingKey || event.keyCode == KeyEvent.KEYCODE_SPACE)) {
+					return false
+				}
+				if(first) {
+					val text = if(alt.get()) {
+						MP01_ALT_SYMBOLS[event.keyCode]
+					} else {
+						event.getUnicodeChar(0).takeIf { it != 0 }?.toChar()?.toString()
+					}
+					if(text != null) {
+						picker.type(text.lowercase(Locale.ROOT))
+					}
+					consumeModifierNext()
+				}
+			}
+		}
+		return true
+	}
+
 	override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+		// MP01: the picker gets keys first while it is open
+		if(emojiPickerVisible && onPickerKeyDown(event)) {
+			pickerConsumedKeys.add(event.keyCode)
+			return true
+		}
+		pickerConsumedKeys.remove(event.keyCode)
+
 		// Update modifier states
 		if(!event.isLongPress && event.repeatCount == 0) {
 			when(event.keyCode) {
@@ -278,15 +342,7 @@ class InputMethodService : AndroidInputMethodService() {
 			return super.onKeyDown(keyCode, event)
 		}
 
-		// MP01: Back closes the emoji picker; any other key closes it and is handled normally
-		if(emojiPickerVisible && event.keyCode != MP01_KEYCODE_EM && event.keyCode != KeyEvent.KEYCODE_PICTSYMBOLS) {
-			setEmojiPickerVisible(false)
-			if(event.keyCode == KeyEvent.KEYCODE_BACK) {
-				return true
-			}
-		}
-
-		// MP01: Emoji key toggles the picker; Mic key types a period (owner's choice).
+		// MP01: Emoji key opens the picker (Shift + Emoji: on the Symbols page); Mic key types a period (owner's choice).
 		// With Alt active they fall through to the printed-symbol table below (Alt+Emoji = 0, Alt+Mic = .).
 		if(isMp01SpecialKey(event.keyCode) && !alt.get()) {
 			if(event.repeatCount == 0 && !event.isLongPress) {
@@ -295,7 +351,8 @@ class InputMethodService : AndroidInputMethodService() {
 					sendCharacter(".", strict = true)
 					consumeModifierNext()
 				} else {
-					setEmojiPickerVisible(!emojiPickerVisible)
+					setEmojiPickerVisible(true, if(shift.get()) EmojiPicker.Page.SYMBOLS else EmojiPicker.Page.EMOJI)
+					consumeModifierNext()
 				}
 			}
 			return true
@@ -370,7 +427,7 @@ class InputMethodService : AndroidInputMethodService() {
 	}
 
 	override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-		if(isMp01SpecialKey(event.keyCode)) {
+		if(pickerConsumedKeys.remove(event.keyCode) || isMp01SpecialKey(event.keyCode)) {
 			return true
 		}
 		// Update modifier states

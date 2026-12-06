@@ -10,7 +10,8 @@ The original README is archived in [`README-upstream.md`](README-upstream.md).
 - **Sym = navigation and editing.** Hold or tap Sym, then press a key (table below). The status bar shows the active modifier.
 - **Danish:** `aa` → å, `aaa` → æ, `oo` → ø (presses within 300 ms). Long-press A → å/æ, O → ø.
 - Long-press any other key → its printed symbol.
-- **Mic** types a period. **Emoji** opens an e-ink-friendly emoji picker (colour labels for emoji that differ only by colour).
+- **Mic** types a period. **Emoji** opens an e-ink-friendly emoji and symbol picker (Shift + Emoji: symbols first).
+  Type to filter by name (`thin` → 🤔), Enter picks the framed first match, Sym switches page, Backspace edits, Back or Emoji closes.
 - Auto-capitalisation and double space → `. ` (both can be switched off).
 - Privacy: the only permission is `VIBRATE`. No internet, no microphone.
 
