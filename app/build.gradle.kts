@@ -11,8 +11,8 @@ android {
 		applicationId = "io.github.falkecarlsen.mp01keyboard"
 		minSdk = 29
 		targetSdk = 37
-		versionCode = 11
-		versionName = "1.0-mp01.9"
+		versionCode = 12
+		versionName = "1.0-mp01.10"
 
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 	}

@@ -4,6 +4,11 @@ This is a modified version of [TitanPocketKeyboard](https://github.com/oin/titan
 licensed under the GNU GPL v3 (see `LICENSE`). Modifications started in December 2026.
 Upstream is unmaintained; this fork targets the **Minimal Phone MP01** (e-ink, 35-key QWERTY).
 
+## 1.0-mp01.10 (2026-12-06)
+- Settings app: **Switch keyboard** opens Android's keyboard chooser and shows the active keyboard. **Turn keyboards on or off**
+  opens the system's on-screen keyboard list. The MP01 has no navigation bar, so the system's own switch button never appears.
+- Reset settings re-attaches the click listeners (before, the buttons stopped working after a reset).
+
 ## 1.0-mp01.9 (2026-12-06)
 - Picker gets a **Symbols** page: 73 symbols, those not printed on the MP01 keys first (`` ( ) / \ [ ] { } < > ~ ` ^ | ``),
   then currency, typography, maths, arrows and quotes. Look-alikes (dashes, quotes) carry a small label.

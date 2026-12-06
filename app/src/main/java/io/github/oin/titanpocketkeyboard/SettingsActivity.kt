@@ -1,7 +1,12 @@
 package io.github.oin.titanpocketkeyboard
 
+import android.content.Context
 import android.content.DialogInterface
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
+import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.SeekBar
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -30,6 +35,17 @@ class SettingsActivity : AppCompatActivity() {
 			setPreferencesFromResource(R.xml.preferences, rootKey)
 			val context = activity
 			if(context != null) {
+				// MP01: the phone has no navigation bar and this keyboard draws nothing while typing, so Android's own
+				// "switch keyboard" button never appears. These two entries are the way to change keyboards on the phone.
+				findPreference<Preference>("SwitchKeyboard")?.onPreferenceClickListener = Preference.OnPreferenceClickListener {
+					(context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+					true
+				}
+				findPreference<Preference>("ManageKeyboards")?.onPreferenceClickListener = Preference.OnPreferenceClickListener {
+					startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+					true
+				}
+				updateActiveKeyboard()
 				findPreference<Preference>("Reset")?.onPreferenceClickListener = Preference.OnPreferenceClickListener {
 					AlertDialog.Builder(context)
 						.setTitle("Reset settings")
@@ -39,13 +55,33 @@ class SettingsActivity : AppCompatActivity() {
 							val editor = PreferenceManager.getDefaultSharedPreferences(context).edit()
 							editor.clear()
 							editor.commit()
-							setPreferencesFromResource(R.xml.preferences, rootKey)
+							onCreatePreferences(savedInstanceState, rootKey) // re-inflate and re-attach the click listeners
 						})
 						.setNegativeButton(android.R.string.no, null)
 						.show()
 					true
 				}
 			}
+		}
+
+		/** Shows the active keyboard under "Switch keyboard"; refreshed when the picker dialog closes. */
+		private fun updateActiveKeyboard() {
+			val context = context ?: return
+			val active = Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+			val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+			val label = imm.enabledInputMethodList.firstOrNull { it.id == active }?.loadLabel(context.packageManager)
+			findPreference<Preference>("SwitchKeyboard")?.summary =
+				if(label != null) "Active: $label. Tap to choose another" else "Choose the active keyboard"
+		}
+
+		override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+			super.onViewCreated(view, savedInstanceState)
+			view.viewTreeObserver.addOnWindowFocusChangeListener { hasFocus -> if(hasFocus) updateActiveKeyboard() }
+		}
+
+		override fun onResume() {
+			super.onResume()
+			updateActiveKeyboard()
 		}
 	}
 }

@@ -1,5 +1,17 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto">
+	<PreferenceCategory android:title="Keyboard">
+		<Preference
+			android:key="SwitchKeyboard"
+			android:title="Switch keyboard"
+			android:summary="Choose the active keyboard"
+			/>
+		<Preference
+			android:key="ManageKeyboards"
+			android:title="Turn keyboards on or off"
+			android:summary="Opens Settings → System → Keyboard → On-screen keyboard"
+			/>
+	</PreferenceCategory>
 	<PreferenceCategory android:title="General">
 		<SwitchPreference
 			android:key="AutoCapitalize"
