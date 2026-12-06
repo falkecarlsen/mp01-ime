@@ -4,6 +4,10 @@ This is a modified version of [TitanPocketKeyboard](https://github.com/oin/titan
 licensed under the GNU GPL v3 (see `LICENSE`). Modifications started in December 2026.
 Upstream is unmaintained; this fork targets the **Minimal Phone MP01** (e-ink, 35-key QWERTY).
 
+## 1.0-mp01.11 (2026-12-06)
+- New app icon: a black keycap with a white "å" (vector, white background for e-ink, monochrome variant for themed icons).
+  It replaces TitanPocketKeyboard's "tpk" icon, and the unused bitmap icons are removed.
+
 ## 1.0-mp01.10 (2026-12-06)
 - Settings app: **Switch keyboard** opens Android's keyboard chooser and shows the active keyboard. **Turn keyboards on or off**
   opens the system's on-screen keyboard list. The MP01 has no navigation bar, so the system's own switch button never appears.
