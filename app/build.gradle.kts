@@ -8,11 +8,11 @@ android {
 	buildToolsVersion = "37.0.0"
 
 	defaultConfig {
-		applicationId = "io.github.oin.titanpocketkeyboard"
+		applicationId = "io.github.falkecarlsen.mp01keyboard"
 		minSdk = 29
 		targetSdk = 37
-		versionCode = 9
-		versionName = "1.0-mp01.7"
+		versionCode = 10
+		versionName = "1.0-mp01.8"
 
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 	}
