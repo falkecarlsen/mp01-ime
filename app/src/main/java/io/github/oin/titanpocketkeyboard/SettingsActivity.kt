@@ -13,13 +13,13 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
-import androidx.preference.PreferenceManager
 import androidx.preference.SeekBarPreference
 
 class SettingsActivity : AppCompatActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		keyboardPreferences(this) // moves settings from before 1.0-mp01.12 over, before the screen reads them
 		setContentView(R.layout.settings_activity)
 		if (savedInstanceState == null) {
 			supportFragmentManager
@@ -32,6 +32,7 @@ class SettingsActivity : AppCompatActivity() {
 
 	class SettingsFragment : PreferenceFragmentCompat() {
 		override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+			preferenceManager.setStorageDeviceProtected() // where the keyboard reads them, see keyboardPreferences()
 			setPreferencesFromResource(R.xml.preferences, rootKey)
 			val context = activity
 			if(context != null) {
@@ -52,7 +53,7 @@ class SettingsActivity : AppCompatActivity() {
 						.setMessage("Do you really want to reset all the settings to their default value?")
 						.setIcon(android.R.drawable.ic_dialog_alert)
 						.setPositiveButton(android.R.string.yes, DialogInterface.OnClickListener { dialog, which ->
-							val editor = PreferenceManager.getDefaultSharedPreferences(context).edit()
+							val editor = keyboardPreferences(context).edit()
 							editor.clear()
 							editor.commit()
 							onCreatePreferences(savedInstanceState, rootKey) // re-inflate and re-attach the click listeners

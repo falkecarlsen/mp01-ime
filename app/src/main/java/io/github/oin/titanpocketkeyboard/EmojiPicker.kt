@@ -126,11 +126,9 @@ class EmojiPicker(private val context: Context, private val onPick: (String) -> 
 		}
 	}
 
-	/** Pick the framed (first) result. @return false if there is none. */
-	fun pickFirst(): Boolean {
-		val first = results.firstOrNull() ?: return false
-		onPick(first.text)
-		return true
+	/** Pick the framed (first) result, if there is one. */
+	fun pickFirst() {
+		results.firstOrNull()?.let { onPick(it.text) }
 	}
 
 	private fun refresh() {

@@ -4,6 +4,26 @@ This is a modified version of [TitanPocketKeyboard](https://github.com/oin/titan
 licensed under the GNU GPL v3 (see `LICENSE`). Modifications started in December 2026.
 Upstream is unmaintained; this fork targets the **Minimal Phone MP01** (e-ink, 35-key QWERTY).
 
+## 1.0-mp01.12 (2026-12-06)
+Fixes from a code audit, each with a JVM test (`./gradlew testDebugUnitTest`, 38 tests):
+- **Lock screen after a reboot:** settings now live in device-protected storage. The keyboard is direct-boot aware, and
+  reading settings from normal storage before the first unlock crashed it. Older settings are moved over once.
+- **Stuck Shift:** with Sym held, holding Space (to select) and letting go of Sym first left Shift on. A key now stays
+  with the Sym layer from press to release, so an arrow key's release is also always sent. Key repeats no longer toggle
+  the Shift lock.
+- **Auto-capitalisation** is now also turned off again when the cursor moves where no capital is needed (before, tapping
+  into the middle of text after an empty field gave a capital mid-word). Tapping Shift is still yours.
+- **Multipress:** "a, Enter, a" typed fast no longer becomes "å" (it deleted the line break). Keys like Enter end the
+  sequence; modifiers don't. Multipress and modifier timing use the key's own time instead of the wall clock.
+- Multipress stays active in password, email and URL fields: that is intended.
+
+Cleanup:
+- Removed the unused multipress codes `MPSUBST_NOMETA`, `MPSUBST_SHIFT` and `MPSUBST_ALT` (documented in
+  `MultipressController.kt`, with how to restore them), the settings-change listener (settings are re-read for every
+  text field anyway), a duplicate key-sending function, and the unused return value of the picker's `pickFirst`.
+- Dependencies: removed `core-ktx`, `material` (the settings theme is now AppCompat) and the device-test libraries
+  (there were no device tests). Removed the sample backup-rule files (they configured nothing). `.idea/` is no longer tracked.
+
 ## 1.0-mp01.11 (2026-12-06)
 - New app icon: a black keycap with a white "å" (vector, white background for e-ink, monochrome variant for themed icons).
   It replaces TitanPocketKeyboard's "tpk" icon, and the unused bitmap icons are removed.

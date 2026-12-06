@@ -5,6 +5,8 @@ package io.github.oin.titanpocketkeyboard
  *  - hold to activate, release to deactivate
  *  - press to activate until the next printing key press
  *  - double press to lock until the next press of this modifier
+ *
+ * Times are key event times (`KeyEvent.eventTime`, milliseconds since boot), not the wall clock.
  */
 class Modifier {
 	/**
@@ -22,6 +24,8 @@ class Modifier {
 	private var next = false
 	private var preventNext = false
 	private var lastTime: Long = 0
+	/** [next] was set by auto-capitalisation (not by the user), so it may be taken back. */
+	private var auto = false
 
 	fun reset() {
 		held = false
@@ -29,6 +33,7 @@ class Modifier {
 		next = false
 		preventNext = false
 		lastTime = 0
+		auto = false
 	}
 
 	fun get() : Boolean {
@@ -41,10 +46,13 @@ class Modifier {
 		return held
 	}
 
-	fun onKeyDown() {
+	fun onKeyDown(t: Long) {
+		if(held) {
+			return // MP01: a repeat of the held key (e.g. Sym + Space held) must not toggle the lock
+		}
 		held = true
+		auto = false
 
-		val t = System.currentTimeMillis()
 		if(t - lastTime < lockThreshold) {
 			lock = !lock
 			preventNext = true
@@ -54,19 +62,29 @@ class Modifier {
 		}
 		lastTime = t
 	}
-	fun onKeyUp() {
-		val t = System.currentTimeMillis()
+	fun onKeyUp(t: Long) {
 		next = !lock && t - lastTime < nextThreshold && !preventNext
 		preventNext = false
 		held = false
 	}
 
-	fun activateForNext() {
-		next = true
+	/**
+	 * MP01: auto-capitalisation. [on] turns the modifier on for the next key (cursor at the start of a sentence);
+	 * false takes that back when the cursor has moved where no capital is needed. A next-press set by the user stays.
+	 */
+	fun setAutoNext(on: Boolean) {
+		if(on) {
+			next = true
+			auto = true
+		} else if(auto) {
+			next = false
+			auto = false
+		}
 	}
 	fun nextDidConsume() {
 		next = false
 		preventNext = true
+		auto = false
 	}
 }
 
@@ -98,15 +116,13 @@ class SimpleModifier {
 		return held
 	}
 
-	fun onKeyDown() {
+	fun onKeyDown(t: Long) {
 		held = true
 
 		lock = !lock
-		val t = System.currentTimeMillis()
 		lastTime = t
 	}
-	fun onKeyUp() {
-		val t = System.currentTimeMillis()
+	fun onKeyUp(t: Long) {
 		if(t - lastTime > lockThreshold) {
 			lock = false
 		}

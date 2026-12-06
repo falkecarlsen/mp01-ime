@@ -11,7 +11,6 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import androidx.preference.PreferenceManager
 import java.util.Locale
 import android.inputmethodservice.InputMethodService as AndroidInputMethodService
 
@@ -183,12 +182,7 @@ class InputMethodService : AndroidInputMethodService() {
 	override fun onCreate() {
 		super.onCreate()
 		vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-
-		val preferences = PreferenceManager.getDefaultSharedPreferences(this)
-		preferences.registerOnSharedPreferenceChangeListener { preferences, key ->
-			updateFromPreferences()
-		}
-		updateFromPreferences()
+		updateFromPreferences() // and again in onStartInput, so changed settings apply in the next text field
 	}
 
 	override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -207,6 +201,8 @@ class InputMethodService : AndroidInputMethodService() {
 	private var pickerPage = EmojiPicker.Page.EMOJI
 	/** Keys whose down event the picker consumed: their up event is consumed too, even if the picker has closed. */
 	private val pickerConsumedKeys = HashSet<Int>()
+	/** Keys the Sym layer took: their repeats and up events go there too, even after Sym was released. */
+	private val symKeys = HeldKeys()
 
 	override fun onCreateInputView(): View {
 		val newPicker = EmojiPicker(this) { text ->
@@ -323,16 +319,16 @@ class InputMethodService : AndroidInputMethodService() {
 		if(!event.isLongPress && event.repeatCount == 0) {
 			when(event.keyCode) {
 				KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT -> {
-					alt.onKeyDown()
+					alt.onKeyDown(event.eventTime)
 					updateStatusIconIfNeeded(true)
 				}
 				KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> {
-					shift.onKeyDown()
+					shift.onKeyDown(event.eventTime)
 					updateStatusIconIfNeeded(true)
 				}
 				KeyEvent.KEYCODE_SYM -> {
-					sym.onKeyDown()
-					onSymPossiblyChanged(true)
+					sym.onKeyDown(event.eventTime)
+					onSymPossiblyChanged()
 					updateStatusIconIfNeeded(true)
 				}
 			}
@@ -358,8 +354,8 @@ class InputMethodService : AndroidInputMethodService() {
 			return true
 		}
 
-		// Use special behavior when the SYM modifier is enabled
-		if(sym.get()) {
+		// Use special behavior when the SYM modifier is enabled (or was, when this key was first pressed)
+		if(symKeys.down(event.keyCode, event.repeatCount, sym.get())) {
 			return onSymKey(event, true)
 		}
 
@@ -422,6 +418,7 @@ class InputMethodService : AndroidInputMethodService() {
 		if(event.keyCode == KeyEvent.KEYCODE_ENTER) {
 			consumeModifierNext()
 		}
+		multipress.interrupt(event.keyCode)
 
 		return super.onKeyDown(keyCode, event)
 	}
@@ -433,22 +430,22 @@ class InputMethodService : AndroidInputMethodService() {
 		// Update modifier states
 		when(event.keyCode) {
 			KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT -> {
-				alt.onKeyUp()
+				alt.onKeyUp(event.eventTime)
 				updateStatusIconIfNeeded(true)
 			}
 			KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> {
-				shift.onKeyUp()
+				shift.onKeyUp(event.eventTime)
 				updateStatusIconIfNeeded(true)
 			}
 			KeyEvent.KEYCODE_SYM -> {
-				sym.onKeyUp()
-				onSymPossiblyChanged(false)
+				sym.onKeyUp(event.eventTime)
+				onSymPossiblyChanged()
 				updateStatusIconIfNeeded(true)
 			}
 		}
 
-		// Use special behavior when the SYM modifier is enabled
-		if(sym.get()) {
+		// The Sym layer gets the up event of every key whose down event it got
+		if(symKeys.up(event.keyCode)) {
 			return onSymKey(event, false)
 		}
 
@@ -463,9 +460,9 @@ class InputMethodService : AndroidInputMethodService() {
 		// The SPACE key is equivalent to hitting Shift
 		if(event.keyCode == KeyEvent.KEYCODE_SPACE) {
 			if(pressed) {
-				shift.onKeyDown()
+				shift.onKeyDown(event.eventTime)
 			} else {
-				shift.onKeyUp()
+				shift.onKeyUp(event.eventTime)
 			}
 			updateStatusIconIfNeeded(true)
 			return true
@@ -487,7 +484,7 @@ class InputMethodService : AndroidInputMethodService() {
 			else -> 0
 		}
 		if(dpadKey != 0) {
-			sendDPadKey(dpadKey, event, pressed)
+			sendKey(dpadKey, event, pressed)
 			return true
 		}
 
@@ -539,14 +536,7 @@ class InputMethodService : AndroidInputMethodService() {
 	}
 
 	/**
-	 * Send a D-Pad key press or release.
-	 */
-	private fun sendDPadKey(code: Int, original: KeyEvent, pressed: Boolean) {
-		currentInputConnection?.sendKeyEvent(makeKeyEvent(original, code, enhancedMetaState(original), if(pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, InputDevice.SOURCE_DPAD))
-	}
-
-	/**
-	 * Send a key press or release.
+	 * Send a key press or release (D-pad and keyboard keys alike, as from a D-pad).
 	 */
 	private fun sendKey(code: Int, original: KeyEvent, pressed: Boolean) {
 		currentInputConnection?.sendKeyEvent(makeKeyEvent(original, code, enhancedMetaState(original), if(pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, InputDevice.SOURCE_DPAD))
@@ -612,10 +602,9 @@ class InputMethodService : AndroidInputMethodService() {
 			return
 		}
 
-		if(currentInputConnection.getCursorCapsMode(TextUtils.CAP_MODE_SENTENCES) > 0 && canUseSuggestions(currentInputEditorInfo)) {
-			shift.activateForNext()
-			updateStatusIconIfNeeded()
-		}
+		// MP01: also turns it off again when the cursor moved where no capital is needed
+		shift.setAutoNext(currentInputConnection.getCursorCapsMode(TextUtils.CAP_MODE_SENTENCES) > 0 && canUseSuggestions(currentInputEditorInfo))
+		updateStatusIconIfNeeded()
 	}
 
 	/**
@@ -644,7 +633,7 @@ class InputMethodService : AndroidInputMethodService() {
 	/**
 	 * Handle what happens when the SYM modifier has possibly changed.
 	 */
-	private fun onSymPossiblyChanged(pressed: Boolean) {
+	private fun onSymPossiblyChanged() {
 		if(sym.get() && !lastSym) {
 			if(shift.get() && !shift.isHeld()) {
 				shift.reset()
@@ -658,7 +647,7 @@ class InputMethodService : AndroidInputMethodService() {
 	 * Update values from the preferences.
 	 */
 	private fun updateFromPreferences() {
-		val preferences = PreferenceManager.getDefaultSharedPreferences(this)
+		val preferences = keyboardPreferences(this)
 
 		autoCapitalize = preferences.getBoolean("AutoCapitalize", true)
 
