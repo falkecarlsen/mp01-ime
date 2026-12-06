@@ -1,18 +1,18 @@
 plugins {
 	id("com.android.application")
-	id("org.jetbrains.kotlin.android")
 }
 
 android {
 	namespace = "io.github.oin.titanpocketkeyboard"
-	compileSdk = 34
+	compileSdk = 37
+	buildToolsVersion = "37.0.0"
 
 	defaultConfig {
 		applicationId = "io.github.oin.titanpocketkeyboard"
 		minSdk = 29
-		targetSdk = 33
-		versionCode = 1
-		versionName = "1.0"
+		targetSdk = 37
+		versionCode = 9
+		versionName = "1.0-mp01.7"
 
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 	}
@@ -28,11 +28,8 @@ android {
 		}
 	}
 	compileOptions {
-		sourceCompatibility = JavaVersion.VERSION_1_8
-		targetCompatibility = JavaVersion.VERSION_1_8
-	}
-	kotlinOptions {
-		jvmTarget = "1.8"
+		sourceCompatibility = JavaVersion.VERSION_17
+		targetCompatibility = JavaVersion.VERSION_17
 	}
 }
 
