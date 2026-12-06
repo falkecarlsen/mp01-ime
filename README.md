@@ -1,3 +1,8 @@
+> [!NOTE]
+> **Minimal Phone MP01 fork.** This fork adapts the keyboard to the Minimal Phone MP01: printed Alt symbols,
+> Danish æ/ø/å (multipress and long-press), Mic/Emoji keys and an e-ink emoji picker, and a modern build
+> (AGP 9, target SDK 37). See [`CHANGES-MP01.md`](CHANGES-MP01.md). Licensed under the GPL v3, like the original.
+
 > [!IMPORTANT]
 > This project is not maintained anymore (I sold my Titan Pocket a long time ago). Please check out the existing forks. Don't hesitate to suggest active forks or projects [here](https://github.com/oin/titanpocketkeyboard/issues/13) so that I update this README.
 
