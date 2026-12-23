@@ -70,6 +70,42 @@ class ModifierTest {
 		assertFalse(m.get())
 	}
 
+	/** Fix: at the start of a sentence the Emoji key opened the Symbols page, as if Shift had been pressed. */
+	@Test fun autoCapitalIsNotByUser() {
+		val m = Modifier()
+		m.setAutoNext(true)
+		assertTrue(m.get())
+		assertFalse(m.byUser())
+		m.onKeyDown(1000)
+		m.setAutoNext(true) // a cursor update while Shift is held
+		assertTrue(m.byUser())
+	}
+
+	@Test fun tappedAndLockedShiftAreByUser() {
+		val m = Modifier()
+		tap(m, 1000)
+		assertTrue(m.byUser())
+		tap(m, 1100)
+		m.nextDidConsume()
+		assertTrue(m.byUser())
+	}
+
+	/** Fix: a fast Sym + C left Sym locked, so the next x cut text. */
+	@Test fun fastCombinationDoesNotLockSimpleModifier() {
+		val sym = SimpleModifier()
+		sym.onKeyDown(1000); sym.used()
+		assertTrue(sym.get())
+		sym.onKeyUp(1100)
+		assertFalse(sym.get())
+	}
+
+	@Test fun keysAfterATapKeepSimpleModifierLocked() {
+		val sym = SimpleModifier()
+		sym.onKeyDown(1000); sym.onKeyUp(1100)
+		sym.used()
+		assertTrue(sym.get())
+	}
+
 	@Test fun simpleModifierTapLocksHoldDoesNot() {
 		val sym = SimpleModifier()
 		sym.onKeyDown(1000); sym.onKeyUp(1100)

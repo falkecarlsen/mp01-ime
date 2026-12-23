@@ -23,20 +23,17 @@ import android.widget.TextView
  * Uses the system emoji font (nothing bundled). Shown as the IME's input view when the Emoji key is pressed.
  *
  * Typing filters the current page by name ("thin" finds 🤔); the first match is framed and Enter picks it.
+ * Emoji are sorted by use ([counts]) each time the picker opens; symbols keep their fixed places.
  * The input method service routes keys here (see InputMethodService.onPickerKeyDown).
  */
-class EmojiPicker(private val context: Context, private val onPick: (String) -> Unit) {
+class EmojiPicker(private val context: Context, private val counts: () -> Map<String, Int>, private val onPick: (String) -> Unit) {
 	enum class Page { EMOJI, SYMBOLS }
 
 	private val dp = { v: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, context.resources.displayMetrics).toInt() }
 
 	/** Emoji the system font can't draw are left out (they would show as boxes). */
-	private val items: Map<Page, List<PickerItem>> = Paint().let { paint ->
-		mapOf(
-			Page.EMOJI to PickerData.EMOJI.filter { paint.hasGlyph(it.text) },
-			Page.SYMBOLS to PickerData.SYMBOLS,
-		)
-	}
+	private val drawableEmoji = Paint().let { paint -> PickerData.EMOJI.filter { paint.hasGlyph(it.text) } }
+	private var emoji = drawableEmoji
 
 	var page = Page.EMOJI
 		private set
@@ -100,6 +97,7 @@ class EmojiPicker(private val context: Context, private val onPick: (String) -> 
 	fun open(page: Page) {
 		this.page = page
 		query = ""
+		emoji = EmojiUsage.sort(drawableEmoji, counts())
 		refresh()
 	}
 
@@ -132,7 +130,7 @@ class EmojiPicker(private val context: Context, private val onPick: (String) -> 
 	}
 
 	private fun refresh() {
-		results = PickerSearch.filter(items.getValue(page), query)
+		results = PickerSearch.filter(if(page == Page.EMOJI) emoji else PickerData.SYMBOLS, query)
 		styleTab(emojiTab, page == Page.EMOJI)
 		styleTab(symbolsTab, page == Page.SYMBOLS)
 		queryView.text = when {

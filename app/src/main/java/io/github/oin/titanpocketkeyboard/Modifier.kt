@@ -39,6 +39,10 @@ class Modifier {
 	fun get() : Boolean {
 		return lock || held || next
 	}
+	/** MP01: on because the user pressed it, not because of auto-capitalisation. */
+	fun byUser(): Boolean {
+		return lock || held || (next && !auto)
+	}
 	fun isLocked(): Boolean {
 		return lock
 	}
@@ -121,6 +125,13 @@ class SimpleModifier {
 
 		lock = !lock
 		lastTime = t
+	}
+
+	/** MP01: another key was pressed. If this modifier is held it was a combination, not a tap, so it must not stay locked. */
+	fun used() {
+		if(held) {
+			lock = false
+		}
 	}
 	fun onKeyUp(t: Long) {
 		if(t - lastTime > lockThreshold) {

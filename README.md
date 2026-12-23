@@ -12,8 +12,10 @@ The original README is archived in [`README-upstream.md`](README-upstream.md).
 - Long-press any other key → its printed symbol.
 - **Mic** types a period. **Emoji** opens an e-ink-friendly emoji and symbol picker (Shift + Emoji: symbols first).
   Type to filter by name (`thin` → 🤔), Enter picks the framed first match, Sym switches page, Backspace edits, Back or Emoji closes.
+  The emoji you use most come first. Symbols that also have a Sym shortcut show it (`(` → Sym R).
 - Auto-capitalisation and double space → `. ` (both can be switched off).
-- Privacy: the only permission is `VIBRATE`. No internet, no microphone.
+- Privacy: the only permission is `VIBRATE`. No internet, no microphone. Emoji use is counted on the phone only (Android's
+  app backup may include it), never in password or private-browsing fields; *Reset to defaults* clears it.
 
 ### Sym layer
 | Key | Action | Key | Action |
@@ -22,6 +24,7 @@ The original README is archived in [`README-upstream.md`](README-upstream.md).
 | I / U | Page Up / Page Down | Q, Z | Tab |
 | C / V / X | Copy / Paste / Cut | P | Escape |
 | E / B / M / N | `€` `$` `%` `=` | Space | Shift (to select) |
+| R / T | `(` `)` | F / G | `/` `\` |
 
 ## Install
 Requires Android 10+ (minSdk 29). Built and tested on the MP01 with Android 14.

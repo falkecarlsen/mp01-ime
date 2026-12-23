@@ -4,6 +4,16 @@ This is a modified version of [TitanPocketKeyboard](https://github.com/oin/titan
 licensed under the GNU GPL v3 (see `LICENSE`). Modifications started in December 2026.
 Upstream is unmaintained; this fork targets the **Minimal Phone MP01** (e-ink, 35-key QWERTY).
 
+## 1.0-mp01.13 (2026-12-23)
+- **Emoji key at the start of a sentence** opened the Symbols page, because the automatic capital counted as Shift. Now only
+  a Shift you press yourself does that (hold Shift + Emoji).
+- **Fast Sym + key** (under 350 ms) left the Sym layer locked, so the next `x` cut text. Tapping Sym alone still locks.
+- Closing the picker without picking keeps the automatic capital.
+- **Sym + R T F G** = `( ) / \`. The Symbols page shows the Sym shortcuts as small labels.
+- **Emoji are sorted by use**, also among equal search matches. Counts are halved when one reaches 50, so new favourites
+  can catch up. They are stored with the settings and cleared by *Reset to defaults*. Not counted: symbols, and picks in password,
+  email, URL and private-browsing fields.
+
 ## 1.0-mp01.12 (2026-12-06)
 Fixes from a code audit, each with a JVM test (`./gradlew testDebugUnitTest`, 38 tests):
 - **Lock screen after a reboot:** settings now live in device-protected storage. The keyboard is direct-boot aware, and

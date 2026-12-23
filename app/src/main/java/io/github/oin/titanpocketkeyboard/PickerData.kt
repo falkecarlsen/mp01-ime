@@ -369,10 +369,10 @@ object PickerData {
 
 	/** Symbols that are not printed on the MP01 keys first, then typography and maths. 73 items. */
 	val SYMBOLS: List<PickerItem> = listOf(
-		PickerItem("(", "left parenthesis paren parenthesis bracket open", null),
-		PickerItem(")", "right parenthesis paren parenthesis bracket close", null),
-		PickerItem("/", "solidus slash", null),
-		PickerItem("\\", "reverse solidus backslash", null),
+		PickerItem("(", "left parenthesis paren parenthesis bracket open", "Sym R"),
+		PickerItem(")", "right parenthesis paren parenthesis bracket close", "Sym T"),
+		PickerItem("/", "solidus slash", "Sym F"),
+		PickerItem("\\", "reverse solidus backslash", "Sym G"),
 		PickerItem("[", "left square bracket bracket square open", null),
 		PickerItem("]", "right square bracket bracket square close", null),
 		PickerItem("{", "left curly bracket brace curly open", null),
@@ -383,7 +383,7 @@ object PickerData {
 		PickerItem("`", "grave accent backtick grave", null),
 		PickerItem("^", "circumflex accent caret hat", null),
 		PickerItem("|", "vertical line pipe bar", null),
-		PickerItem("€", "euro sign euro money", null),
+		PickerItem("€", "euro sign euro money", "Sym E"),
 		PickerItem("£", "pound sign pound money", null),
 		PickerItem("¥", "yen sign yen money", null),
 		PickerItem("¢", "cent sign cent money", null),

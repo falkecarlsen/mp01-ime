@@ -158,8 +158,9 @@ SYMBOL_ALIASES = {
     "†": "dagger dead", "‽": "interrobang",
 }
 
-# Look-alikes on a small grey screen get a label.
+# Look-alikes on a small grey screen get a label. Symbols on the Sym layer show their key (SYM_SYMBOLS in InputMethodService.kt).
 SYMBOL_LABELS = {
+    "(": "Sym R", ")": "Sym T", "/": "Sym F", "\\": "Sym G", "€": "Sym E",
     "–": "en", "—": "em", "•": "bullet", "·": "middle", "„": "low", "“": "left", "”": "right",
     "‚": "low", "‘": "left", "’": "right", "×": "times", "☆": "open",
 }

@@ -11,8 +11,8 @@ android {
 		applicationId = "io.github.falkecarlsen.mp01keyboard"
 		minSdk = 29
 		targetSdk = 37
-		versionCode = 14
-		versionName = "1.0-mp01.12"
+		versionCode = 15
+		versionName = "1.0-mp01.13"
 	}
 
 	buildTypes {

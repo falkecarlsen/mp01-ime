@@ -135,6 +135,13 @@ val MP01_ALT_SYMBOLS: Map<Int, String> = mapOf(
 	MP01_KEYCODE_EM to "0", KeyEvent.KEYCODE_PICTSYMBOLS to "0",
 )
 
+/** MP01: text typed by the Sym layer. The picker shows these combinations as labels (SYMBOL_LABELS in tools/gen_picker_data.py). */
+val SYM_SYMBOLS: Map<Int, String> = mapOf(
+	KeyEvent.KEYCODE_R to "(", KeyEvent.KEYCODE_T to ")",
+	KeyEvent.KEYCODE_F to "/", KeyEvent.KEYCODE_G to "\\",
+	KeyEvent.KEYCODE_E to "€", KeyEvent.KEYCODE_B to "$", KeyEvent.KEYCODE_N to "=", KeyEvent.KEYCODE_M to "%",
+)
+
 class InputMethodService : AndroidInputMethodService() {
 	private lateinit var vibrator: Vibrator
 	private val shift = Modifier()
@@ -205,13 +212,22 @@ class InputMethodService : AndroidInputMethodService() {
 	private val symKeys = HeldKeys()
 
 	override fun onCreateInputView(): View {
-		val newPicker = EmojiPicker(this) { text ->
+		val newPicker = EmojiPicker(this, { emojiCounts(keyboardPreferences(this)) }) { text ->
+			if(picker?.page == EmojiPicker.Page.EMOJI && mayCountEmoji()) {
+				countEmoji(keyboardPreferences(this), text)
+			}
 			currentInputConnection?.commitText(text, 1)
 			setEmojiPickerVisible(false)
 		}
 		newPicker.open(pickerPage)
 		picker = newPicker
 		return newPicker.view
+	}
+
+	/** Not in password fields (nor email and URL fields), nor where the app asks keyboards not to learn (private browsing). */
+	private fun mayCountEmoji(): Boolean {
+		val editor = currentInputEditorInfo ?: return false
+		return canUseSuggestions(editor) && (editor.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
 	}
 
 	override fun onEvaluateInputViewShown(): Boolean = emojiPickerVisible
@@ -232,6 +248,9 @@ class InputMethodService : AndroidInputMethodService() {
 			requestShowSelf(0)
 		} else {
 			requestHideSelf(0)
+			if(!sym.get()) {
+				updateAutoCapitalization() // opening the picker used up a pending capital
+			}
 		}
 		updateInputViewShown()
 	}
@@ -331,6 +350,7 @@ class InputMethodService : AndroidInputMethodService() {
 					onSymPossiblyChanged()
 					updateStatusIconIfNeeded(true)
 				}
+				else -> sym.used()
 			}
 		}
 
@@ -347,7 +367,7 @@ class InputMethodService : AndroidInputMethodService() {
 					sendCharacter(".", strict = true)
 					consumeModifierNext()
 				} else {
-					setEmojiPickerVisible(true, if(shift.get()) EmojiPicker.Page.SYMBOLS else EmojiPicker.Page.EMOJI)
+					setEmojiPickerVisible(true, if(shift.byUser()) EmojiPicker.Page.SYMBOLS else EmojiPicker.Page.EMOJI)
 					consumeModifierNext()
 				}
 			}
@@ -509,14 +529,9 @@ class InputMethodService : AndroidInputMethodService() {
 
 		// Some keys type text
 		if(event.repeatCount == 0 && !event.isLongPress && pressed) {
-			val str = when(event.keyCode) {
-				KeyEvent.KEYCODE_B -> "$"
-				KeyEvent.KEYCODE_N -> "="
-				KeyEvent.KEYCODE_E -> "€"
-				KeyEvent.KEYCODE_M -> "%"
-				else -> null
-			}
+			val str = SYM_SYMBOLS[event.keyCode]
 			if(str != null) {
+				multipress.reset()
 				sendCharacter(str)
 			}
 		}

@@ -50,7 +50,7 @@ class SettingsActivity : AppCompatActivity() {
 				findPreference<Preference>("Reset")?.onPreferenceClickListener = Preference.OnPreferenceClickListener {
 					AlertDialog.Builder(context)
 						.setTitle("Reset settings")
-						.setMessage("Do you really want to reset all the settings to their default value?")
+						.setMessage("Do you really want to reset all the settings to their default value? This also forgets which emoji you use most.")
 						.setIcon(android.R.drawable.ic_dialog_alert)
 						.setPositiveButton(android.R.string.yes, DialogInterface.OnClickListener { dialog, which ->
 							val editor = keyboardPreferences(context).edit()
